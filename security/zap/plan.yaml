@@ -1,0 +1,58 @@
+# Plan OWASP ZAP : exploration, analyse passive puis attaques actives.
+# La session est ouverte par scripts/dast.sh, qui fournit CIBLE, RAPPORTS et le cookie.
+env:
+  contexts:
+    - name: minitickets
+      urls: ["${CIBLE}"]
+  parameters:
+    failOnError: true
+    progressToStdout: true
+
+jobs:
+  - type: passiveScan-config
+    parameters:
+      maxAlertsPerRule: 10
+      scanOnlyInScope: true
+
+  - type: requestor
+    requests:
+      - url: "${CIBLE}/?q=test"
+        method: GET
+        responseCode: 200
+      - url: "${CIBLE}/api/tickets?q=test"
+        method: GET
+        responseCode: 200
+
+  - type: spider
+    parameters:
+      context: minitickets
+      url: "${CIBLE}"
+      maxDuration: 2
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+
+  - type: activeScan
+    parameters:
+      context: minitickets
+      maxRuleDurationInMins: 1
+      maxScanDurationInMins: 5
+
+  - type: passiveScan-wait
+    parameters:
+      maxDuration: 2
+
+  - type: report
+    parameters:
+      template: traditional-json
+      reportDir: "${RAPPORTS}"
+      reportFile: zap.json
+      displayReport: false
+
+  - type: report
+    parameters:
+      template: traditional-html
+      reportDir: "${RAPPORTS}"
+      reportFile: zap.html
+      displayReport: false

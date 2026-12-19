@@ -95,6 +95,24 @@ def parse_trivy(data):
     return out
 
 
+def parse_zap(data):
+    levels = {"3": "HIGH", "2": "MEDIUM", "1": "LOW"}  # 0 = simple information
+    out = []
+    for site in data["site"]:
+        for a in site["alerts"]:
+            # confiance 0 = faux positif déclaré dans ZAP
+            if a["riskcode"] in levels and a["confidence"] != "0":
+                first = a["instances"][0]
+                path = "/" + "/".join(first["uri"].split("?")[0].split("/")[3:])
+                msg = (
+                    f"{a['alert']}, {a['count']} occurrence(s), paramètre : {first['param'] or '-'}"
+                )
+                out.append(finding(a["pluginid"], levels[a["riskcode"]], path, msg))
+    if not data["site"]:
+        raise GateError("zap n'a testé aucune page")
+    return out
+
+
 PARSERS = {
     "secrets": parse_gitleaks,
     "bandit": parse_bandit,
@@ -103,6 +121,7 @@ PARSERS = {
     "dockerfile": parse_hadolint,
     "iac": parse_trivy,
     "image": parse_trivy,
+    "dast": parse_zap,
 }
 
 

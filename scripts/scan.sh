@@ -17,4 +17,5 @@ echo "== SCA"
 pip-audit -r app/requirements.txt --no-deps --disable-pip -f json -o reports/pip-audit.json || [ $? -eq 1 ]
 echo "== Dockerfile et infrastructure"
 hadolint --no-fail -f json Dockerfile > reports/hadolint.json
-trivy config --quiet --skip-dirs .venv --skip-dirs .venv-tests --skip-dirs .tools -f json -o reports/trivy-config.json .
+trivy config --quiet --skip-dirs .venv --skip-dirs .venv-tests --skip-dirs .tools \
+  --helm-set image.tag=scan -f json -o reports/trivy-config.json .
