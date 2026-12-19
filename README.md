@@ -16,7 +16,7 @@ flowchart LR
   T --> G{Quality gate}
   C --> G
   I --> G
-  G -- OK --> D[Livrable]
+  G -- OK --> D[Publication,<br/>signature, provenance]
   G -- KO --> K[Blocage]
 ```
 
@@ -28,6 +28,7 @@ flowchart LR
 | Dockerfile | Hadolint, Trivy config |
 | Image et SBOM | Trivy (CycloneDX) |
 | Décision | `scripts/gate.py` selon `security/policy.yml` |
+| Signature et provenance | Cosign sans clé, attestation SLSA (branche `main`) |
 
 Les scanners ne bloquent jamais eux-mêmes : ils écrivent un rapport, et le gate décide.
 
@@ -119,7 +120,7 @@ MD5 ne sont plus acceptés.
 | 0. Cahier des charges et état de l'art | à faire |
 | 1. Application et CI de base | fait |
 | 2. Sécurité du code source | fait |
-| 3. Conteneurs et IaC | scan, SBOM et Hadolint faits ; signature Cosign à faire |
+| 3. Conteneurs et IaC | scan, SBOM, signature et provenance faits ; refus des images non signées en phase 4 |
 | 4. Déploiement et DAST | à faire (Terraform/Ansible ou Helm, OWASP ZAP) |
 | 5. Sécurisation de la chaîne | commencé : droits minimaux, actions figées par SHA |
 | 6. Centralisation et métriques | commencé : `metrics.json` à chaque exécution |
