@@ -1,8 +1,4 @@
-"""MiniTickets : application de démonstration du PFA DevSecOps.
-
-ATTENTION : cette version contient des failles VOLONTAIRES.
-Ne jamais l'exposer sur Internet (voir docs/vulnerabilites-volontaires.md).
-"""
+"""MiniTickets : application de démonstration du PFA DevSecOps (version corrigée)."""
 
 import os
 
@@ -16,6 +12,17 @@ def create_app() -> Flask:
     # Aucun secret par défaut : l'application refuse de démarrer sans configuration.
     app.config["SECRET_KEY"] = os.environ["SECRET_KEY"]
     app.config["DATABASE_URL"] = os.environ["DATABASE_URL"]
+    app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
     db.init_app(app)
     app.register_blueprint(routes.bp)
+
+    @app.after_request
+    def security_headers(response):
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+        )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
+
     return app
