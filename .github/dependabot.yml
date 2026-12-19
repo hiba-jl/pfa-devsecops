@@ -7,5 +7,5 @@ updates:
     directory: /
     schedule: {interval: weekly}
   - package-ecosystem: pip
-    directories: [/, /app]
+    directory: /
     schedule: {interval: weekly}
