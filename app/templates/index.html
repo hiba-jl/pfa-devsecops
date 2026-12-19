@@ -15,8 +15,7 @@
 {% for t in tickets %}
 <article>
   <h2>{{ t.title }}</h2>
-  {# FAILLE V2 : XSS stockée, le filtre "safe" désactive l'échappement. #}
-  <p>{{ t.body | safe }}</p>
+  <p>{{ t.body }}</p>
 </article>
 {% else %}
 <p>Aucun ticket.</p>

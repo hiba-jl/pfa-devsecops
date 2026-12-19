@@ -1,10 +1,10 @@
 """Pages web et API JSON de MiniTickets."""
 
-import hashlib
 from functools import wraps
 
 from flask import Blueprint, abort, jsonify, redirect, render_template, request, session, url_for
 from psycopg.errors import UniqueViolation
+from werkzeug.security import check_password_hash, generate_password_hash
 
 from .db import get_db
 
@@ -12,12 +12,11 @@ bp = Blueprint("main", __name__)
 
 
 def hash_password(password: str) -> str:
-    # FAILLE V3 : MD5 est cassé et sans sel.
-    return hashlib.md5(password.encode()).hexdigest()
+    return generate_password_hash(password)  # scrypt, avec un sel aléatoire
 
 
 def verify_password(password_hash: str, password: str) -> bool:
-    return password_hash == hash_password(password)
+    return check_password_hash(password_hash, password)
 
 
 def login_required(view):
@@ -33,12 +32,11 @@ def login_required(view):
 
 
 def find_tickets(query: str = ""):
-    # FAILLE V1 : injection SQL, la saisie est collée dans la requête.
     sql = (
-        f"SELECT id, title, body FROM tickets WHERE owner_id = {session['user_id']} "
-        f"AND title ILIKE '%{query}%' ORDER BY id DESC"
+        "SELECT id, title, body FROM tickets WHERE owner_id = %s "
+        "AND strpos(lower(title), lower(%s)) > 0 ORDER BY id DESC"
     )
-    return get_db().execute(sql).fetchall()
+    return get_db().execute(sql, (session["user_id"], query)).fetchall()
 
 
 def create_ticket(title: str, body: str) -> int:
@@ -129,10 +127,12 @@ def api_create():
 @bp.get("/api/tickets/<int:ticket_id>")
 @login_required
 def api_get(ticket_id: int):
-    # FAILLE V4 : IDOR, on ne vérifie pas que le ticket appartient à l'utilisateur.
     ticket = (
         get_db()
-        .execute("SELECT id, title, body FROM tickets WHERE id = %s", (ticket_id,))
+        .execute(
+            "SELECT id, title, body FROM tickets WHERE id = %s AND owner_id = %s",
+            (ticket_id, session["user_id"]),
+        )
         .fetchone()
     )
     if ticket is None:
