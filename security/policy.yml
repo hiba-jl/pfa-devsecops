@@ -1,7 +1,7 @@
 # Politique du quality gate, lue par scripts/gate.py
 # audit   : les dépassements sont signalés, le pipeline continue
 # enforce : les dépassements bloquent le pipeline
-mode: audit
+mode: enforce
 
 # Nombre maximal de vulnérabilités tolérées. null = pas de limite.
 seuils:
