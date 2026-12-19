@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block content %}
+<header>
+  <h1>Mes tickets</h1>
+  <form method="post" action="{{ url_for('main.logout') }}"><button>Déconnexion</button></form>
+</header>
+<form method="get">
+  <label>Rechercher <input name="q" value="{{ q }}"></label>
+</form>
+<form method="post">
+  <label>Titre <input name="title" required></label>
+  <label>Description <textarea name="body" rows="3"></textarea></label>
+  <button>Ajouter</button>
+</form>
+{% for t in tickets %}
+<article>
+  <h2>{{ t.title }}</h2>
+  {# FAILLE V2 : XSS stockée, le filtre "safe" désactive l'échappement. #}
+  <p>{{ t.body | safe }}</p>
+</article>
+{% else %}
+<p>Aucun ticket.</p>
+{% endfor %}
+{% endblock %}

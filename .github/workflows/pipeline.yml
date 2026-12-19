@@ -1,0 +1,119 @@
+name: pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# Moindre privilège : lecture seule pour tous les jobs.
+permissions:
+  contents: read
+
+concurrency:
+  group: pipeline-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.13"
+
+jobs:
+  tests:
+    name: Lint et tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: tickets
+          # Base jetable, accessible uniquement pendant ce job.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -d tickets"
+          --health-interval 5s --health-timeout 3s --health-retries 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-dev.txt -r requirements-security.txt
+      - run: ruff check . && ruff format --check .
+      - run: pytest --cov=app --cov-report=term --cov-fail-under=80
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/tickets
+
+  code:
+    name: Secrets, SAST, SCA, IaC
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # un secret supprimé reste dans l'historique
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install -r requirements-security.txt
+      - run: bash scripts/install-scanners.sh
+      - run: bash scripts/scan.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapports-code
+          path: reports/
+          if-no-files-found: error
+
+  image:
+    name: Image, scan et SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: bash scripts/install-scanners.sh
+      - run: docker build --pull -t "minitickets:$GITHUB_SHA" .
+      - run: bash scripts/scan-image.sh "minitickets:$GITHUB_SHA"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rapports-image
+          path: reports/
+          if-no-files-found: error
+
+  gate:
+    name: Quality gate
+    # S'exécute toujours : un job ignoré serait compté comme réussi par GitHub.
+    if: ${{ always() }}
+    needs: [tests, code, image]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Tous les jobs précédents ont réussi
+        env:
+          OK: ${{ needs.tests.result == 'success' && needs.code.result == 'success' && needs.image.result == 'success' }}
+        run: test "$OK" = "true"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+      - run: pip install PyYAML==6.0.5
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: rapports-*
+          path: reports
+          merge-multiple: true
+      - name: Appliquer la politique
+        shell: bash # active pipefail : le code de sortie du gate est conservé
+        run: python scripts/gate.py | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: metriques
+          path: reports/metrics.json
+          if-no-files-found: ignore

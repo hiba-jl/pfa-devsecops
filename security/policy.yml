@@ -1,0 +1,33 @@
+# Politique du quality gate, lue par scripts/gate.py
+# audit   : les dépassements sont signalés, le pipeline continue
+# enforce : les dépassements bloquent le pipeline
+mode: audit
+
+# Nombre maximal de vulnérabilités tolérées. null = pas de limite.
+seuils:
+  CRITICAL: 0
+  HIGH: 0
+  MEDIUM: 10
+  LOW: null
+
+# Ces contrôles bloquent toujours, même en mode audit.
+toujours_bloquant: [secrets]
+
+# Rapports obligatoires : un rapport absent ou illisible bloque toujours.
+rapports:
+  secrets: gitleaks.json
+  bandit: bandit.json
+  semgrep: semgrep.json
+  sca: pip-audit.json
+  dockerfile: hadolint.json
+  iac: trivy-config.json
+  image: trivy-image.json
+
+# Exceptions : tous les champs sont obligatoires, et une exception expirée ne compte plus.
+# - outil: sca
+#   regle: CVE-2024-0000
+#   fichier: gunicorn
+#   raison: fonction vulnérable non utilisée
+#   responsable: prénom nom
+#   expire: 2027-03-31
+exceptions: []

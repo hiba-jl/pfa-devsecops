@@ -1,0 +1,35 @@
+# Règles maison, versionnées avec le code : même résultat à chaque exécution.
+rules:
+  - id: sql-construit-par-fstring
+    languages: [python]
+    severity: ERROR
+    message: Requête SQL construite par concaténation. Utiliser des paramètres (%s).
+    metadata: {cwe: "CWE-89", owasp: "Injection"}
+    patterns:
+      - pattern-either:
+          - pattern: $DB.execute($SQL, ...)
+          - patterns:
+              - pattern: $DB.execute($VAR, ...)
+              - pattern-inside: |
+                  $VAR = $SQL
+                  ...
+      - metavariable-regex:
+          metavariable: $SQL
+          # chaîne f"..." ou concaténation avec +
+          regex: (?s)^\(?\s*(f["']|["'].*["']\s*\+)
+
+  - id: template-sans-echappement
+    languages: [generic]
+    severity: ERROR
+    message: Le filtre "safe" désactive l'échappement HTML (XSS).
+    metadata: {cwe: "CWE-79", owasp: "Injection"}
+    paths:
+      include: ["*.html"]
+    pattern-regex: \{\{[^}]*\|\s*safe\b[^}]*\}\}
+
+  - id: flask-debug-active
+    languages: [python]
+    severity: ERROR
+    message: Le mode debug de Flask permet l'exécution de code à distance.
+    metadata: {cwe: "CWE-489", owasp: "Security Misconfiguration"}
+    pattern: $APP.run(..., debug=True, ...)

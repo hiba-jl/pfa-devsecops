@@ -1,0 +1,47 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: tickets
+      POSTGRES_USER: tickets
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?définir DB_PASSWORD dans .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    networks: [backend]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tickets -d tickets"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt: ["no-new-privileges:true"]
+
+  init-db:
+    build: .
+    image: minitickets:local
+    command: ["flask", "--app", "app", "init-db"]
+    environment: &app-env
+      SECRET_KEY: ${SECRET_KEY:?définir SECRET_KEY dans .env}
+      DATABASE_URL: postgresql://tickets:${DB_PASSWORD}@db:5432/tickets
+    networks: [backend]
+    depends_on:
+      db: {condition: service_healthy}
+
+  web:
+    image: minitickets:local
+    environment: *app-env
+    # Accessible uniquement depuis votre machine : l'application est vulnérable.
+    ports: ["127.0.0.1:8000:8000"]
+    networks: [backend, frontend]
+    depends_on:
+      init-db: {condition: service_completed_successfully}
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+networks:
+  frontend:
+  backend:
+    internal: true
+
+volumes:
+  db-data:
