@@ -1,0 +1,41 @@
+# En production, seule une image signée par NOTRE pipeline, depuis main, est acceptée.
+# Une image publique, modifiée ou signée par quelqu'un d'autre est refusée.
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: images-signees
+spec:
+  validationActions: [Deny]
+  # Si Kyverno ne répond pas, on refuse : jamais de passage en silence.
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        kubernetes.io/metadata.name: production
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  # Toutes les images sont contrôlées, sauf la base de données officielle
+  # (exception documentée : image Docker officielle, sous toutes les formes de son nom).
+  matchImageReferences:
+    - expression: >-
+        !ref.matches('^(docker\\.io/)?(library/)?postgres:17-alpine(@sha256:[0-9a-f]{64})?$')
+  attestors:
+    - name: pipeline
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subject: https://github.com/hiba-jl/pfa-devsecops/.github/workflows/pipeline.yml@refs/heads/main
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - message: "Image refusée : elle n'est pas signée par le pipeline du projet."
+      expression: >-
+        images.containers.all(i, verifyImageSignatures(i, [attestors.pipeline]) > 0)
+        && images.initContainers.all(i, verifyImageSignatures(i, [attestors.pipeline]) > 0)
+        && images.ephemeralContainers.all(i, verifyImageSignatures(i, [attestors.pipeline]) > 0)

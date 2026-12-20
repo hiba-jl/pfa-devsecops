@@ -1,0 +1,19 @@
+# Démonstration : ce pod respecte toutes les règles, sauf la signature. Il doit être REFUSÉ.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: essai-non-signe
+  namespace: production
+spec:
+  automountServiceAccountToken: false
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: intrus
+      image: nginx:alpine
+      securityContext:
+        allowPrivilegeEscalation: false
+        readOnlyRootFilesystem: true
+        capabilities: {drop: [ALL]}
