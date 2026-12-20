@@ -50,6 +50,14 @@ jobs:
       reportFile: zap.json
       displayReport: false
 
+  # Format XML : celui qu'accepte DefectDojo.
+  - type: report
+    parameters:
+      template: traditional-xml
+      reportDir: "${RAPPORTS}"
+      reportFile: zap.xml
+      displayReport: false
+
   - type: report
     parameters:
       template: traditional-html
