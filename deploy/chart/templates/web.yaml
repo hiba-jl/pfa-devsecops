@@ -1,0 +1,59 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-web
+  namespace: {{ .Release.Namespace }}
+  labels: {app: {{ .Release.Name }}-web}
+spec:
+  replicas: {{ .Values.replicas }}
+  # La nouvelle version doit répondre avant l'arrêt de l'ancienne.
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {app: {{ .Release.Name }}-web}
+  template:
+    metadata:
+      labels: {app: {{ .Release.Name }}-web}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      initContainers:
+        - name: init-db
+          image: {{ include "minitickets.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          command: [sh, -c, "until flask --app app init-db; do echo 'base pas encore prête'; sleep 2; done"]
+          env: {{- include "minitickets.appEnv" . | nindent 12 }}
+          securityContext: {{- include "minitickets.conteneurSecurise" . | nindent 12 }}
+          resources: &ressources
+            requests: {cpu: 50m, memory: 96Mi}
+            limits: {cpu: 500m, memory: 256Mi}
+      containers:
+        - name: web
+          image: {{ include "minitickets.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - {name: http, containerPort: 8000}
+          env: {{- include "minitickets.appEnv" . | nindent 12 }}
+          securityContext: {{- include "minitickets.conteneurSecurise" . | nindent 12 }}
+          resources: *ressources
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          livenessProbe:
+            tcpSocket: {port: http}
+            initialDelaySeconds: 10
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-web
+  namespace: {{ .Release.Namespace }}
+spec:
+  selector: {app: {{ .Release.Name }}-web}
+  ports:
+    - {name: http, port: 80, targetPort: http}

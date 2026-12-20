@@ -1,0 +1,16 @@
+image:
+  repository: ghcr.io/hiba-jl/pfa-devsecops
+  # En production, toujours renseigner digest : un tag peut être déplacé.
+  tag: ""
+  digest: ""
+  pullPolicy: IfNotPresent
+
+postgres:
+  image: postgres:17-alpine
+  stockage: 1Gi
+
+# Secret Kubernetes créé à part, avec les clés DB_PASSWORD et SECRET_KEY.
+# Aucune valeur secrète ne doit figurer dans ce fichier.
+secret: minitickets
+
+replicas: 1

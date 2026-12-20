@@ -16,6 +16,7 @@ EMPTY = {
     "hadolint.json": [],
     "trivy-config.json": {"SchemaVersion": 2},
     "trivy-image.json": {"SchemaVersion": 2},
+    "zap.json": {"site": [{"alerts": []}]},
 }
 LEAK = [{"RuleID": "aws", "File": "x.py", "Description": "clé", "StartLine": 1, "Secret": "ABC"}]
 CVE = {
@@ -95,3 +96,16 @@ def test_incomplete_exception_is_refused(run):
 
 def test_unknown_mode_is_refused(run):
     assert run("desactive") == 2
+
+
+def test_dast_high_blocks_and_empty_scan_is_refused(run):
+    alert = {
+        "riskcode": "3",
+        "confidence": "2",
+        "pluginid": "40018",
+        "alert": "SQL Injection",
+        "count": "1",
+        "instances": [{"uri": "http://127.0.0.1:8000/?q=1", "param": "q"}],
+    }
+    assert run("enforce", {"zap.json": {"site": [{"alerts": [alert]}]}}) == 1
+    assert run("audit", {"zap.json": {"site": []}}) == 2

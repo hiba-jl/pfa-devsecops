@@ -22,6 +22,7 @@ rapports:
   dockerfile: hadolint.json
   iac: trivy-config.json
   image: trivy-image.json
+  dast: zap.json
 
 # Exceptions : tous les champs sont obligatoires, et une exception expirée ne compte plus.
 # - outil: sca
