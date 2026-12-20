@@ -1,0 +1,7 @@
+# Tests et lint. Mêmes versions que l'application, grâce à la contrainte.
+-c app/requirements.txt
+-r app/requirements.in
+pytest==9.2.0
+pytest-cov==7.1.0
+PyYAML==6.0.5
+ruff==0.17.8
