@@ -63,7 +63,9 @@ Suivre l'exécution dans l'onglet **Actions**. Le résumé du gate est en bas de
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements-security.txt PyYAML pre-commit
+pip install --require-hashes -r requirements-security.txt
+pip install --require-hashes -r requirements-gate.txt
+pip install pre-commit
 pre-commit install
 bash scripts/install-scanners.sh
 bash scripts/scan.sh               # demande au moins un commit
@@ -76,7 +78,7 @@ Les tests ont aussi besoin d'une base PostgreSQL **vide**, car ils effacent les 
 
 ```bash
 python3 -m venv .venv-tests
-.venv-tests/bin/pip install -r requirements-dev.txt
+.venv-tests/bin/pip install --require-hashes -r requirements-dev.txt
 docker run -d --rm --name pg-test -e POSTGRES_HOST_AUTH_METHOD=trust \
   -e POSTGRES_DB=tickets -p 127.0.0.1:5433:5432 postgres:17-alpine
 DATABASE_URL=postgresql://postgres@127.0.0.1:5433/tickets .venv-tests/bin/pytest --cov=app
