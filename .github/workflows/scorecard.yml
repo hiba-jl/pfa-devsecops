@@ -1,0 +1,38 @@
+name: scorecard
+
+# Audit OpenSSF Scorecard : note la sécurité de la chaîne d'approvisionnement du dépôt.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 6 * * 1" # chaque lundi matin
+  workflow_dispatch:
+
+permissions: read-all
+
+jobs:
+  analyse:
+    name: Scorecard
+    runs-on: ubuntu-24.04
+    permissions:
+      security-events: write # résultats dans l'onglet Security
+      id-token: write # publication du score et du badge
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ossf/scorecard-action@56eaeac26fc540dfface1f07f79b9426f1956b4d # v2.6.0
+        with:
+          results_file: scorecard.sarif
+          results_format: sarif
+          publish_results: true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ always() }}
+        with:
+          name: scorecard
+          path: scorecard.sarif
+          retention-days: 30
+      - uses: github/codeql-action/upload-sarif@faf3e3d1797bc5b1e86869552ce4a683cbc8d678 # v4.39.7
+        if: ${{ always() }}
+        with:
+          sarif_file: scorecard.sarif
